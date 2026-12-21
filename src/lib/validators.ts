@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isBacktrackingRisk } from "@/lib/email/rule-regex-utils";
 import { APP_PASSWORD_PROTOCOLS } from "@/lib/api/scopes";
 import { isPublicHttpsUrl, PUBLIC_HTTPS_URL_MESSAGE } from "@/lib/security/public-url";
 import { isValidHostname, normalizeHostname } from "@/lib/domains/utils";
@@ -39,6 +40,7 @@ export const sendEmailSchema = z.object({
 	scheduledAt: z.string().datetime().optional(),
 	undoSend: z.boolean().optional(),
 	trackOpens: z.boolean().optional(),
+	pluginOptions: z.record(z.string().regex(/^[a-z][a-z0-9-]{1,40}$/), z.record(z.string().max(64), z.union([z.string().max(1000), z.number(), z.boolean(), z.null()]))).optional(),
 	followUpDays: z.number().int().min(1).max(MAX_FOLLOW_UP_DAYS).optional(),
 	attachments: z
 		.array(
@@ -66,11 +68,12 @@ const hostnameField = z
 
 export const firstRunRegisterSchema = z
 	.object({
+		name: z.string().trim().max(100).optional(),
 		domain: hostnameField,
 		enableSending: z.boolean().optional(),
 		replaceMxRecords: z.boolean().optional(),
 		skipDns: z.boolean().optional(),
-		username: z.string().min(1).max(64).regex(/^[a-zA-Z0-9._%+-]+$/),
+		username: z.string().min(1).max(64).regex(/^[a-zA-Z0-9._%-]+$/, "Names cannot contain +, which is reserved for tags (name+tag@)"),
 		password: z.string().min(8).optional(),
 		/** Create the first account with a passkey only; the password may be omitted. */
 		usePasskey: z.boolean().optional(),
@@ -79,7 +82,7 @@ export const firstRunRegisterSchema = z
 	.refine((value) => value.usePasskey || !!value.password, { message: "Enter a password or choose a passkey", path: ["password"] });
 
 export const primaryDomainRegisterSchema = z.object({
-	username: z.string().min(1).max(64).regex(/^[a-zA-Z0-9._%+-]+$/),
+	username: z.string().min(1).max(64).regex(/^[a-zA-Z0-9._%-]+$/, "Names cannot contain +, which is reserved for tags (name+tag@)"),
 	password: z.string().min(8),
 	resetEmail: z.string().email(),
 });
@@ -98,9 +101,10 @@ export const addDomainSchema = z.object({
 	/** Record the domain without adding or checking DNS; a warning shows until it is confirmed. */
 	skipDns: z.boolean().optional(),
 	/** Which service sends mail for the domain; derived from `enableSending` when omitted. */
-	sendingProvider: z.enum(["none", "cloudflare", "resend", "ses"]).optional(),
+	// A provider id. The route checks it against the connectors of this build, so a connector plugin needs no change here.
+	sendingProvider: z.string().regex(/^[a-z][a-z0-9-]{0,40}$/).optional(),
 	/** Which service receives mail for the domain; Cloudflare Email Routing when omitted. */
-	receivingProvider: z.enum(["none", "cloudflare", "resend", "ses"]).optional(),
+	receivingProvider: z.string().regex(/^[a-z][a-z0-9-]{0,40}$/).optional(),
 });
 
 export const loginSchema = z.object({
@@ -146,18 +150,30 @@ export const stepUpActionSchema = z.enum([
 	"passkey.remove",
 	"password.set",
 	"password.remove",
+	"password.change",
 	"mfa.enroll",
 	"mfa.disable",
 	"mfa.codes",
 	"second_factor.toggle",
 	"admin.password_reset",
 	"admin.recovery_link",
+	"admin.transfer_primary",
 	"admin.forwarding_email",
 	"profile.recovery_email",
+	"account.login_email",
 	"routing.forward",
 	"webhook.change",
 	"app_password.create",
+	"api_key.create",
+	"mcp_key.approve_own_sends",
+	"oidc.link",
+	"oidc.unlink",
 ]);
+
+export const loginEmailChangeSchema = z.object({
+	email: z.string().trim().toLowerCase().email().max(320),
+	stepUpToken: z.string().min(8).max(200),
+});
 
 export const appPasswordCreateSchema = z.object({
 	name: z.string().trim().min(1).max(100),
@@ -247,7 +263,7 @@ export const domainSchema = z.object({
 export const mailboxSchema = z.object({
 	domainId: z.string().min(1),
 	ownerUserId: z.string().min(1).optional(),
-	localPart: z.string().min(1).max(64).regex(/^[a-zA-Z0-9._%+-]+$/),
+	localPart: z.string().min(1).max(64).regex(/^[a-zA-Z0-9._%-]+$/, "Names cannot contain +, which is reserved for tags (name+tag@)"),
 	displayName: z.string().optional(),
 	type: z.enum(["personal", "shared"]).optional(),
 });
@@ -276,7 +292,7 @@ export const updateManagedAccountSchema = z.object({
 
 export const createAccountSchema = z.object({
 	domainId: z.string().min(1),
-	username: z.string().min(1).max(64).regex(/^[a-zA-Z0-9._%+-]+$/),
+	username: z.string().min(1).max(64).regex(/^[a-zA-Z0-9._%-]+$/, "Names cannot contain +, which is reserved for tags (name+tag@)"),
 	password: z.string().min(8),
 	name: z.string().trim().min(1).max(100).optional(),
 	resetEmail: z.preprocess(
@@ -287,7 +303,7 @@ export const createAccountSchema = z.object({
 
 export const createMailboxAliasSchema = z.object({
 	domainId: z.string().min(1),
-	localPart: z.string().trim().min(1).max(64).regex(/^[a-zA-Z0-9._%+-]+$/)
+	localPart: z.string().trim().min(1).max(64).regex(/^[a-zA-Z0-9._%-]+$/, "Names cannot contain +, which is reserved for tags (name+tag@)")
 		.transform((value) => value.toLowerCase()),
 });
 
@@ -320,9 +336,16 @@ export const updateMailboxAliasSchema = z.object({
 });
 
 export const createUserAccountSchema = z.object({
-	username: z.string().trim().min(1).max(64).regex(/^[a-zA-Z0-9._%+-]+$/),
+	// Shown name; the address name is used when left out.
+	name: z.string().trim().min(1).max(100).optional(),
+	username: z.string().trim().min(1).max(64).regex(/^[a-zA-Z0-9._%-]+$/, "Names cannot contain +, which is reserved for tags (name+tag@)"),
 	domainId: z.string().min(1),
-	password: z.string().min(8).max(128),
+	// Left out only when password sign-in is off and single sign-on is on: the account then starts with a setup link.
+	password: z.string().min(8).max(128).optional(),
+	// Where the setup link is mailed, and where password resets go.
+	resetEmail: z.string().trim().email().max(254).optional(),
+	// Mail the setup link to resetEmail, so the new person chooses the password. Left out: only the single sign-on mode mails it.
+	sendSetupEmail: z.boolean().optional(),
 	role: z.enum(["admin", "user"]).default("user"),
 	// Existing API/MCP clients retain the previous behavior when this is omitted.
 	useAllDomains: z.boolean().default(true),
@@ -351,7 +374,7 @@ export const accountMailboxAccessSchema = z.object({
 
 export const accountMailboxSchema = z.object({
 	domainId: z.string().min(1),
-	localPart: z.string().min(1).max(64).regex(/^[a-zA-Z0-9._%+-]+$/),
+	localPart: z.string().min(1).max(64).regex(/^[a-zA-Z0-9._%-]+$/, "Names cannot contain +, which is reserved for tags (name+tag@)"),
 	displayName: z.string().trim().max(100).optional(),
 });
 
@@ -361,6 +384,8 @@ export const updateMailboxSchema = z.object({
 	autoReplyEnabled: z.boolean().optional(),
 	autoReplySubject: z.string().trim().max(200).optional(),
 	autoReplyBody: z.string().max(10_000).optional(),
+	autoReplyStartAt: z.string().datetime().nullable().optional(),
+	autoReplyEndAt: z.string().datetime().nullable().optional(),
 	useAllDomains: z.boolean().optional(),
 });
 
@@ -368,6 +393,11 @@ export const folderSchema = z.object({
 	mailboxId: z.string().min(1),
 	name: z.string().trim().min(1).max(80),
 	color: z.enum(FOLDER_COLOR_VALUES).default(DEFAULT_FOLDER_COLOR),
+});
+
+export const folderUpdateSchema = folderSchema.extend({
+	id: z.string().min(1),
+	color: z.enum(FOLDER_COLOR_VALUES),
 });
 
 /** Proof of identity for changing where password-reset or forwarded mail goes. */
@@ -427,6 +457,9 @@ export const updateRecipientAddressSettingsSchema = z.object({
 export const changePasswordSchema = z.object({
 	currentPassword: z.string().min(1),
 	newPassword: z.string().min(8).max(128),
+	/** One of these is required when the account requires a second step. */
+	stepUpToken: z.string().min(8).max(200).optional(),
+	code: z.string().min(1).max(64).optional(),
 });
 
 /**
@@ -510,6 +543,13 @@ export const domainRoutingRuleSchema = z
 		if (value.matchOperator === "regex") {
 			try {
 				new RegExp(value.matchValue);
+				if (isBacktrackingRisk(value.matchValue)) {
+					ctx.addIssue({
+						code: "custom",
+						path: ["matchValue"],
+						message: "This pattern repeats a repetition and can stall mail delivery. Simplify it",
+					});
+				}
 			} catch {
 				ctx.addIssue({
 					code: "custom",

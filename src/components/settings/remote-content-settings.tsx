@@ -1,5 +1,7 @@
 "use client";
 
+import { Select, SettingRow } from "@/design-system";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useState } from "react";
 import { useLanguage } from "@/components/language-provider";
 import {
@@ -47,21 +49,14 @@ export function RemoteContentSettings() {
 
 	return (
 		<div>
-			<div role="radiogroup" aria-label={t("settingsPage.inbox.remoteContent")} className="space-y-3">
-				{OPTIONS.map((option) => (
-					<label key={option.mode} className="flex cursor-pointer items-center gap-3 rounded-xl bg-neutral-50 p-4">
-						<input
-							type="radio"
-							name="remote-content-mode"
-														checked={mode === option.mode}
-							disabled={loading || saving}
-							onChange={() => choose(option.mode)}
-						/>
-						<span className="flex-1 text-sm font-medium text-neutral-900">{t(option.title)}</span>
-					</label>
-				))}
-			</div>
-			{error && <p role="alert" className="mt-2 px-4 text-sm text-red-600">{error}</p>}
+			<SettingRow label={t("settingsPage.inbox.remoteContent")} htmlFor="remote-content-mode" description={t("settingsPage.inbox.remoteContentDescription")} info={t("settingsPage.inbox.remoteContentDescriptionInfo")}>
+				{loading ? <div className="flex md:justify-end"><Skeleton className="h-9 w-56" /></div> : (
+					<Select id="remote-content-mode" value={mode} disabled={saving} onChange={(event) => choose(event.target.value as RemoteContentMode)} plain className="text-sm">
+						{OPTIONS.map((option) => <option key={option.mode} value={option.mode}>{t(option.title)}</option>)}
+					</Select>
+				)}
+			</SettingRow>
+			{error && <p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}
 		</div>
 	);
 }

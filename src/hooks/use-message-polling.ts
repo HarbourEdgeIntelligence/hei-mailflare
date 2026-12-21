@@ -7,13 +7,17 @@ import type {
 	MessageRealtimeState,
 	NewMessageEvent,
 	RealtimeChannelMessage,
+	RealtimeNotification,
 } from "./message-realtime-types";
+import { dispatchPluginRealtimeEvent, setPluginRealtimeConnected } from "@/plugins/sdk/realtime-client";
 import {
 	getRealtimeWebSocketUrl,
 	getReconnectDelay,
 	parseNewMessageEvent,
 	REALTIME_FALLBACK_INTERVAL_MS,
 	REALTIME_HEARTBEAT_INTERVAL_MS,
+	REALTIME_POLL_INTERVAL_MS,
+	isRealtimeSocketAvailable,
 	countsDeltaForNewMessage,
 	showBrowserNewMessageNotification,
 } from "./message-realtime-utils";
@@ -54,11 +58,12 @@ export function useMessagePolling(): MessageRealtimeState {
 			if (fallbackTimer) return;
 			fallbackTimer = window.setInterval(() => {
 				if (!connected && document.visibilityState === "visible") dispatchMessagesChanged();
-			}, REALTIME_FALLBACK_INTERVAL_MS);
+			}, isRealtimeSocketAvailable() ? REALTIME_FALLBACK_INTERVAL_MS : REALTIME_POLL_INTERVAL_MS);
 		}
 
 		function setConnected(value: boolean) {
 			connected = value;
+			setPluginRealtimeConnected(value);
 			if (value) {
 				if (fallbackTimer) window.clearInterval(fallbackTimer);
 				fallbackTimer = null;
@@ -70,7 +75,14 @@ export function useMessagePolling(): MessageRealtimeState {
 
 		function handleNotification(payload: string, fromSocket: boolean) {
 			try {
-				const parsed = JSON.parse(payload) as { type?: string; revision?: string; changed?: boolean; draftId?: string; mailboxId?: string };
+				const parsed = JSON.parse(payload) as RealtimeNotification;
+				if (parsed.type === "plugin") {
+					if (typeof parsed.pluginId !== "string" || typeof parsed.event?.type !== "string") return;
+					if (!sessionToken || sessionToken !== getClientSessionToken()) return;
+					if (fromSocket) channel?.postMessage({ type: "notification", payload } satisfies RealtimeChannelMessage);
+					dispatchPluginRealtimeEvent(parsed.pluginId, parsed.event);
+					return;
+				}
 				if (parsed.type === "revision" && typeof parsed.revision === "string") {
 					revision = parsed.revision;
 					if (parsed.changed) {
@@ -137,7 +149,7 @@ export function useMessagePolling(): MessageRealtimeState {
 		}
 
 		function requestLeadership() {
-			if (stopped || !getClientSessionToken()) return;
+			if (stopped || !getClientSessionToken() || !isRealtimeSocketAvailable()) return;
 			if (!channel || !navigator.locks) {
 				leader = true;
 				connect();
@@ -234,6 +246,7 @@ export function useMessagePolling(): MessageRealtimeState {
 
 		return () => {
 			stopped = true;
+			setPluginRealtimeConnected(false);
 			window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, restartForSessionChange);
 			window.removeEventListener("storage", onStorageChange);
 			window.removeEventListener("mailflare:messages-changed", onLocalMessagesChanged);

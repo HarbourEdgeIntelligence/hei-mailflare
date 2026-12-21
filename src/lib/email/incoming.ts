@@ -1,3 +1,4 @@
+import type { IncomingMailAdapter } from "@mailflare/plugin-sdk/mail";
 import { getDb } from "@/db";
 import { recordRuleMatch, resolveInboundAddress, type RoutingDecision } from "@/lib/email/routing";
 import { matchReportAddress } from "@/lib/deliverability/report-address";
@@ -25,6 +26,7 @@ export async function resolveIncomingMail(
 		if (await matchReportAddress(env, to)) return { action: "report" };
 		const decision = await resolveInboundAddress(db, to, from, {
 			headers: headers?.all,
+			alreadyForwarded: headers?.alreadyForwarded,
 			// A message that already went through a forward is never forwarded again by a
 			// mailbox rule, so two inboxes forwarding to each other cannot loop.
 			mailboxForwards: headers?.alreadyForwarded ? undefined : { subject: headers?.subject, from: headers?.from },
@@ -40,20 +42,18 @@ export async function resolveIncomingMail(
 }
 
 /**
- * Forwards to a Cloudflare Email Routing destination address. Returns whether the forward
+ * Forwards to an Email Routing destination address through the platform adapter. Returns whether the forward
  * succeeded so the caller can decide to still store the message.
  *
  * The destination must be a verified destination address in Cloudflare Email Routing.
  */
 export async function forwardMessage(
 	env: CloudflareEnv,
-	message: ForwardableEmailMessage,
+	message: IncomingMailAdapter,
 	destination: string,
 ): Promise<boolean> {
 	try {
-		const headers = new Headers();
-		headers.set(MAILFLARE_FORWARDED_HEADER, await forwardedMarker(env));
-		await message.forward(destination, headers);
+		await message.forward(destination, { [MAILFLARE_FORWARDED_HEADER]: await forwardedMarker(env, message.headers) });
 		return true;
 	} catch (error) {
 		console.error(`Forwarding failed for ${message.to} -> ${destination}`, error);

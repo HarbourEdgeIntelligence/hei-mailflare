@@ -7,7 +7,7 @@ import { loadApp } from "./helpers/real-db.mjs";
 
 const { app } = await loadApp("node-env-vars", `export { createNodeRuntime } from "./server/runtime/env.ts";`);
 
-// Names documented in .env.docker.example and docs/self-hosting.md that application code reads from env.
+// Names documented in .env.docker.example and docs/deploy-docker.md that application code reads from env.
 const forwarded = {
 	INBOUND_REQUIRE_SIGNED_HEADERS: "1",
 	RESEND_API_KEY: "re_test",
@@ -23,6 +23,12 @@ const forwarded = {
 	APNS_TEAM_ID: "team",
 	APNS_PRIVATE_KEY: "pem",
 	APNS_RELAY_URL: "https://relay.example.com",
+	COWORKINC_OIDC_ISSUER: "https://idp.example.com/realms/x",
+	COWORKINC_OIDC_CLIENT_ID: "mailflare",
+	COWORKINC_OIDC_CLIENT_SECRET: "secret",
+	COWORKINC_OIDC_LABEL: "Acme ID",
+	COWORKINC_OIDC_REQUIRED_CLAIMS: '{"idp":"github"}',
+	COWORKINC_PASSWORD_LOGIN: "off",
 };
 
 test("the Node runtime env carries the documented variables, including the signed-header hardening flag", (t) => {

@@ -1,22 +1,17 @@
 "use client";
 
-import type { FormEvent } from "react";
+import { SettingRow, Switch, InfoHint } from "@/design-system";
+import { SettingsPage } from "@/components/settings/settings-page";
+import type { FormEvent, ReactNode } from "react";
 import { useMemo, useState } from "react";
-import { Folder, Server, Upload } from "@/components/icons";
+import { Upload } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import type { TranslationKey } from "@/lib/i18n/types";
 import { useSelectedMailbox } from "@/components/mailbox-provider";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { ImportJobs } from "@/components/settings/import-jobs";
 import { importMessageFiles } from "@/components/settings/import-messages-utils";
@@ -64,7 +59,7 @@ const SECTION_LABEL_KEYS: Record<ImportSourceSection, TranslationKey> = {
   others: "importPage.others",
 };
 
-export default function SettingsImportPage() {
+export default function SettingsImportPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { t } = useLanguage();
   // System sections are translated; folders discovered on the source keep their own names.
   const sourceLabel = (source: ImportSourceItem) => source.sourceSection ? t(SECTION_LABEL_KEYS[source.sourceSection]) : source.label;
@@ -187,32 +182,16 @@ export default function SettingsImportPage() {
     }
   }
 
-  return (
-    <div className="space-y-6">
-      <h1 className="sr-only">{t("settings.nav.import")}</h1>
-      {/* <div>
-        <h1 className="text-2xl md:text-3xl font-medium text-neutral-900">Import</h1>
-        <p className="mt-1 text-sm text-neutral-500">
-          Move mail from selected source sections into the matching sections of
-          the current mailbox.
-        </p>
-      </div> */}
+  const wrap = (children: ReactNode) => embedded ? <>{children}</> : <SettingsPage crumbs={[{ label: t("settings.nav.import") }]}>{children}</SettingsPage>;
 
+  return wrap(
+    <>
       <ImportJobs refreshKey={jobsRefresh} />
 
       <section className="space-y-4">
         <div>
-          <h2 className="text-xl font-semibold text-neutral-900">
-            {t("importPage.title")}
-          </h2>
-          <p className="mt-1 text-sm text-neutral-500">
-            {t("importPage.description")}
-          </p>
-        </div>
-        <div className="space-y-1 overflow-hidden rounded-3xl">
-          <CardContent className="space-y-6 rounded-b-lg rounded-t-3xl bg-white p-6">
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="import-source">{t("importPage.source")}</Label>
+          <CardContent className="space-y-6">
+            <SettingRow label={t("importPage.source")} htmlFor="import-source">
               <Select
                 id="import-source"
                 value={activeTab}
@@ -227,15 +206,14 @@ export default function SettingsImportPage() {
                 <option value="takeout">{t("importPage.takeout")}</option>
                 <option value="takeoutData">{t("importPage.takeoutData")}</option>
               </Select>
-            </div>
+            </SettingRow>
             {activeTab === "takeout" ? (
               <TakeoutImport />
             ) : activeTab === "takeoutData" ? (
               <TakeoutDataImport />
             ) : (
             <>
-            <div className="space-y-2">
-              <Label>{t("importPage.chooseSections")}</Label>
+            <SettingRow label={t("importPage.chooseSections")}>
 
               <div className="relative">
                 <button
@@ -270,13 +248,12 @@ export default function SettingsImportPage() {
             Select Folders to import every source IMAP folder into matching
             Mailflare folders.
           </p> */}
-            </div>
+            </SettingRow>
 
             {activeTab === "file" ? (
               <>
                 <form onSubmit={onFileSubmit} className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="import-files">{t("importPage.selectFile")}</Label>
+                  <SettingRow label={t("importPage.selectFile")} htmlFor="import-files" description={t("importPage.fileHint", { section: sourceLabel(fileImportSource) })} info={t("importPage.fileHintInfo")}>
                     <Input
                       id="import-files"
                       type="file"
@@ -287,15 +264,13 @@ export default function SettingsImportPage() {
                       }
                       className="block w-full rounded-md border border-neutral-200 bg-white px-3 py-1 text-sm shadow-sm shadow-neutral-200/50 file:mr-3 file:rounded-md file:border-0 file:bg-neutral-100 file:px-3 file:py-1.5 file:text-sm file:font-medium"
                     />
-                    <p className="text-xs leading-5 text-neutral-500">
-                      {t("importPage.fileHint", { section: sourceLabel(fileImportSource) })}
-                    </p>
-                  </div>
+                  </SettingRow>
                   {selectedSections.includes("others") && (
                     <p className="rounded-lg border border-amber-100 bg-amber-50 px-4 py-3 text-sm text-amber-700">
                       {t("importPage.othersNote")}
                     </p>
                   )}
+                  <div className="flex justify-end">
                   <Button
                     type="submit"
                     disabled={
@@ -307,6 +282,7 @@ export default function SettingsImportPage() {
                   >
                     {fileLoading ? t("import.importing") : t("importPage.importFiles")}
                   </Button>
+                  </div>
                   {fileProgress && (
                     <div
                       className="space-y-1 text-xs text-neutral-500"
@@ -339,9 +315,8 @@ export default function SettingsImportPage() {
             ) : (
               <>
                 <form onSubmit={onImapSubmit} className="space-y-4">
-                  <div className="grid gap-3 md:grid-cols-[1fr_110px]">
-                    <div className="space-y-2">
-                      <Label htmlFor="imap-host">{t("importPage.host")}</Label>
+                  <div>
+                    <SettingRow label={t("importPage.host")} htmlFor="imap-host">
                       <Input
                         id="imap-host"
                         value={imapForm.host}
@@ -350,9 +325,8 @@ export default function SettingsImportPage() {
                         }
                         placeholder="imap.gmail.com"
                       />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="imap-port">{t("importPage.port")}</Label>
+                    </SettingRow>
+                    <SettingRow label={t("importPage.port")} htmlFor="imap-port">
                       <Input
                         id="imap-port"
                         type="number"
@@ -361,11 +335,10 @@ export default function SettingsImportPage() {
                           setImapForm({ ...imapForm, port: event.target.value })
                         }
                       />
-                    </div>
+                    </SettingRow>
                   </div>
-                  <div className="grid gap-3 md:grid-cols-2">
-                    <div className="space-y-2">
-                      <Label htmlFor="imap-username">{t("importPage.username")}</Label>
+                  <div>
+                    <SettingRow label={t("importPage.username")} htmlFor="imap-username">
                       <Input
                         id="imap-username"
                         value={imapForm.username}
@@ -377,11 +350,8 @@ export default function SettingsImportPage() {
                         }
                         placeholder="you@example.com"
                       />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="imap-password">
-                        {t("importPage.passwordOrApp")}
-                      </Label>
+                    </SettingRow>
+                    <SettingRow label={t("importPage.passwordOrApp")} htmlFor="imap-password">
                       <Input
                         id="imap-password"
                         type="password"
@@ -394,15 +364,12 @@ export default function SettingsImportPage() {
                         }
                         autoComplete="off"
                       />
-                    </div>
+                    </SettingRow>
                   </div>
-                  <div className="grid gap-3 md:grid-cols-2">
-                    <div className="space-y-2">
-                      <Label htmlFor="imap-limit">
-                        {imapForm.importAll
+                  <div>
+                    <SettingRow label={imapForm.importAll
                           ? t("importPage.perBatch")
-                          : t("importPage.perSource")}
-                      </Label>
+                          : t("importPage.perSource")} htmlFor="imap-limit">
                       <Input
                         id="imap-limit"
                         type="number"
@@ -416,35 +383,26 @@ export default function SettingsImportPage() {
                           })
                         }
                       />
-                    </div>
-                    <label className="flex items-end gap-2 pb-2 text-sm text-neutral-700">
-                      <Checkbox
+                    </SettingRow>
+                    <SettingRow label={t("importPage.importAll")} htmlFor="imap-importAll">
+                      <Switch
+                        id="imap-importAll"
                         checked={imapForm.importAll}
-                        onChange={(event) =>
-                          setImapForm({
-                            ...imapForm,
-                            importAll: event.target.checked,
-                          })
-                        }
+                        onCheckedChange={(importAll) => setImapForm({ ...imapForm, importAll })}
                       />
-                      {t("importPage.importAll")}
-                    </label>
-                    <label className="flex items-end gap-2 pb-2 text-sm text-neutral-700">
-                      <Checkbox
+                    </SettingRow>
+                    <SettingRow label={t("importPage.useTls")} htmlFor="imap-secure">
+                      <Switch
+                        id="imap-secure"
                         checked={imapForm.secure}
-                        onChange={(event) =>
-                          setImapForm({
-                            ...imapForm,
-                            secure: event.target.checked,
-                          })
-                        }
+                        onCheckedChange={(secure) => setImapForm({ ...imapForm, secure })}
                       />
-                      {t("importPage.useTls")}
-                    </label>
+                    </SettingRow>
                   </div>
                   <p className="rounded-lg border border-neutral-200 bg-neutral-50 px-4 py-3 text-xs leading-5 text-neutral-500">
-                    {t("importPage.imapNote")}
+                    {t("importPage.imapNote")} <InfoHint text={t("importPage.imapNoteInfo")} />
                   </p>
+                  <div className="flex justify-end">
                   <Button
                     type="submit"
                     disabled={
@@ -459,6 +417,7 @@ export default function SettingsImportPage() {
                     <Upload className="h-4 w-4" />
                     {imapLoading ? t("import.importing") : t("importPage.importSources")}
                   </Button>
+                  </div>
                   {imapProgress && (
                     <div
                       className="space-y-1 text-xs text-neutral-500"
@@ -498,6 +457,6 @@ export default function SettingsImportPage() {
           </CardContent>
         </div>
       </section>
-    </div>
+    </>,
   );
 }

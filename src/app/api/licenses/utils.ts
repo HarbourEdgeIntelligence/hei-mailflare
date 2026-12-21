@@ -6,7 +6,7 @@ import type { LicenseKeyRequest } from "./types";
 
 const licenseKeySchema = z.object({
 	licenseKey: z.string().trim().min(1).max(500),
-	plan: z.enum(["pro", "team"]).optional(),
+	plan: z.enum(["pro", "team", "business"]).optional(),
 });
 
 export async function requireLicenseAdmin(env: CloudflareEnv, request: Request): Promise<NextResponse | null> {
@@ -19,7 +19,7 @@ export async function requireLicenseAdmin(env: CloudflareEnv, request: Request):
 }
 
 export async function parseLicenseKeyRequest(request: Request): Promise<LicenseKeyRequest> {
-	return licenseKeySchema.parse(await request.json());
+	return licenseKeySchema.parse(await request.json().catch(() => null));
 }
 
 export function getLicenseInstanceUrl(request: Request): string {

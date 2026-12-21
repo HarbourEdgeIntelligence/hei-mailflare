@@ -1,3 +1,5 @@
+import type { OutboundFailure } from "@/lib/email/outbound-failure-types";
+
 export type MessageStatus = "received" | "sent" | "draft" | "queued" | "failed" | "archived" | "trash" | "spam";
 
 export type MessageFolder = "inbox" | "promotions" | "starred" | "snoozed" | "sent" | "scheduled" | "drafts" | "archived" | "trash" | "spam";
@@ -28,6 +30,7 @@ export type Message = {
 	textBody?: string | null;
 	htmlBody?: string | null;
 	status: MessageStatus | string;
+	deliveryFailure?: OutboundFailure;
 	read: boolean;
 	starred: boolean;
 	snoozedUntil?: string | null;
@@ -38,11 +41,15 @@ export type Message = {
 	senderAddress?: string | null;
 	/** When a scheduled send will go out; set on rows in the Scheduled list. */
 	scheduledAt?: string | null;
-	/** Opens counted by the read-receipt pixel; absent when the message was sent without one. */
-	openCount?: number;
+	/** Extra fields per plugin id, added by the message list. */
+	plugins?: Record<string, Record<string, unknown>>;
 	/** Notes on the conversation, with the text of the latest ones; absent when it has none. */
+	/** Carries a calendar invitation; set by the message list only. */
+	hasInvite?: boolean;
 	noteCount?: number;
 	notePreview?: string;
+	/** Labels on this conversation. Absent when it has none. */
+	labels?: Array<{ id: string; name: string; color: string }>;
 	threadId: string | null;
 	inReplyTo?: string | null;
 	references?: string | null;
@@ -61,6 +68,7 @@ export type Message = {
 };
 
 export type ThreadMessage = Message & {
+	bodyDeferred?: boolean;
 	textBody: string | null;
 	htmlBody: string | null;
 	attachments: Array<{
@@ -90,11 +98,14 @@ export type MessageFilterOptions = {
 	offset?: number;
 	/** "thread" collapses each conversation to its newest matching message. */
 	group?: "thread";
+	/** Inbox conversations that carry this label. */
+	labelId?: string;
 };
 
 export type MessageListResponse = {
 	messages?: Message[];
 	total?: number;
+	messageTotal?: number;
 	limit?: number;
 	offset?: number;
 };

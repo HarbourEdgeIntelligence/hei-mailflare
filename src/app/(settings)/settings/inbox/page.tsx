@@ -1,128 +1,82 @@
-import { getServerTranslator } from "@/lib/i18n/server";
-import { AppearanceSettings } from "@/components/settings/appearance-settings";
-import { InboxThreadingSettings } from "@/components/settings/inbox-threading-settings";
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { Button } from "@/design-system";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useLanguage } from "@/components/language-provider";
 import { RemoteContentSettings } from "@/components/settings/remote-content-settings";
 import { RecipientAddressSettings } from "@/components/settings/recipient-address-settings";
 import { ComposeDefaultsSettings } from "@/components/settings/compose-defaults-settings";
-import { InboxReadingLayoutSettings } from "@/components/settings/inbox-reading-layout-settings";
 import { InboxShortcutsSettings } from "@/components/settings/inbox-shortcuts-settings";
 import { MailboxAutoReplyForm } from "@/components/settings/mailbox-auto-reply-form";
 import { SpamFilterSettings } from "@/components/settings/spam-filter-settings";
 import { TrashRetentionSettings } from "@/components/settings/trash-retention-settings";
 import { PromotionsSettings } from "@/components/settings/promotions-settings";
-import { PushNotificationSettings } from "@/components/settings/push-notification-settings";
-import { BrowserNotificationSettings } from "@/components/settings/browser-notification-settings";
+import { SubscriptionsPage } from "@/components/subscriptions/subscriptions-page";
+import { SendAsSettings, useSendAsEnabled } from "@/components/settings/send-as-settings";
+import { useSettingsModal } from "@/components/settings/settings-modal-context";
+import { getSettingsHref } from "@/components/settings/settings-modal-utils";
+import { SettingsPage, SettingsSection } from "@/components/settings/settings-page";
+import { RulesTable } from "@/components/settings/rules-table";
 
-export default async function SettingsInboxPage() {
-	const t = await getServerTranslator();
+export default function SettingsInboxPage() {
+	const { t } = useLanguage();
+	const router = useRouter();
+	const pathname = usePathname();
+	const search = useSearchParams().toString();
+	const sub = useSettingsModal()?.sub;
+	const inboxHref = getSettingsHref(pathname, search, "inbox");
+	const sendAsEnabled = useSendAsEnabled();
+	const [addingSendAs, setAddingSendAs] = useState(false);
+	const back = () => router.replace(inboxHref, { scroll: false });
+
+	if (sub === "subscriptions") {
+		const params = new URLSearchParams(search);
+		const listing = params.get("view") === "list";
+		const overviewHref = getSettingsHref(pathname, "", "inbox/subscriptions");
+		const allHref = `${overviewHref}&view=list`;
+		if (listing) {
+			return (
+				<SettingsPage bare crumbs={[{ label: t("settings.nav.inbox"), onClick: back }, { label: t("navigation.subscriptions"), onClick: () => router.replace(overviewHref, { scroll: false }) }, { label: t("subscriptions.allSubscriptions") }]}>
+					<SubscriptionsPage />
+				</SettingsPage>
+			);
+		}
+		return (
+			<SettingsPage
+				bare
+				crumbs={[{ label: t("settings.nav.inbox"), onClick: back }, { label: t("navigation.subscriptions") }]}
+				headerActions={<Link href={allHref} replace scroll={false} className="whitespace-nowrap text-sm font-medium text-accent underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">{t("subscriptions.viewAll")}</Link>}
+			>
+				<PromotionsSettings />
+			</SettingsPage>
+		);
+	}
+	if (sub === "rules") return <RulesTable crumbs={[{ label: t("settings.nav.inbox"), onClick: back }, { label: t("settings.nav.rules") }]} />;
+	if (sub === "send-as" && sendAsEnabled) {
+		return (
+			<SettingsPage bare={!addingSendAs} crumbs={[{ label: t("settings.nav.inbox"), onClick: back }, { label: t("settingsPage.inbox.sendAs") }]} actions={!addingSendAs && <Button onClick={() => setAddingSendAs(true)}>{t("settings.sendAs.add")}</Button>}>
+				<SendAsSettings adding={addingSendAs} onAddingChange={setAddingSendAs} />
+			</SettingsPage>
+		);
+	}
+
 	return (
-		<div className="space-y-8 py-4">
-			<h1 className="sr-only">{t("settings.nav.inbox")}</h1>
-			<section className="space-y-4">
-				<div>
-					<h2 className="text-xl font-semibold text-neutral-900">{t("settingsPage.inbox.experience")}</h2>
-					<p className="mt-1 text-sm text-neutral-500">{t("settingsPage.inbox.experienceDescription")}</p>
-				</div>
-				<div className="divide-y divide-neutral-100 rounded-3xl bg-white p-6">
-					<div className="py-6 first:pt-0 last:pb-0">
-						<div className="mb-4">
-							<h3 className="text-base font-semibold text-neutral-900">{t("settingsPage.inbox.appearance")}</h3>
-							<p className="mt-1 text-sm text-neutral-500">{t("settingsPage.inbox.appearanceDescription")}</p>
-						</div>
-						<AppearanceSettings />
-					</div>
-					<div className="py-6 first:pt-0 last:pb-0">
-						<div className="mb-4">
-							<h3 className="text-base font-semibold text-neutral-900">{t("settingsPage.inbox.readingLayout")}</h3>
-							<p className="mt-1 text-sm text-neutral-500">{t("settingsPage.inbox.readingLayoutDescription")}</p>
-						</div>
-						<InboxReadingLayoutSettings />
-					</div>
-					<div className="py-6 first:pt-0 last:pb-0">
-						<div className="mb-4">
-							<h3 className="text-base font-semibold text-neutral-900">{t("settingsPage.inbox.threading")}</h3>
-							<p className="mt-1 text-sm text-neutral-500">{t("settingsPage.inbox.threadingDescription")}</p>
-						</div>
-						<InboxThreadingSettings />
-					</div>
-					<div className="py-6 first:pt-0 last:pb-0">
-						<div className="mb-4">
-							<h3 className="text-base font-semibold text-neutral-900">{t("settingsPage.inbox.addresses")}</h3>
-							<p className="mt-1 text-sm text-neutral-500">{t("settingsPage.inbox.addressesDescription")}</p>
-						</div>
-						<RecipientAddressSettings />
-					</div>
-					<div className="py-6 first:pt-0 last:pb-0">
-						<div className="mb-4">
-							<h3 className="text-base font-semibold text-neutral-900">{t("settingsPage.inbox.compose")}</h3>
-							<p className="mt-1 text-sm text-neutral-500">{t("settingsPage.inbox.composeDescription")}</p>
-						</div>
-						<ComposeDefaultsSettings />
-					</div>
-					<div className="py-6 first:pt-0 last:pb-0">
-						<div className="mb-4">
-							<h3 className="text-base font-semibold text-neutral-900">{t("settingsPage.inbox.shortcuts")}</h3>
-							<p className="mt-1 text-sm text-neutral-500">{t("settingsPage.inbox.shortcutsDescription")}</p>
-						</div>
-						<InboxShortcutsSettings />
-					</div>
-					<div className="py-6 first:pt-0 last:pb-0">
-						<div className="mb-4">
-							<h3 className="text-base font-semibold text-neutral-900">{t("settingsPage.inbox.notifications")}</h3>
-							<p className="mt-1 text-sm text-neutral-500">{t("settingsPage.inbox.notificationsDescription")}</p>
-						</div>
-						<BrowserNotificationSettings />
-						<div className="mt-4">
-							<PushNotificationSettings />
-						</div>
-					</div>
-				</div>
-			</section>
-			<section className="space-y-4">
-				<div>
-					<h2 className="text-xl font-semibold text-neutral-900">{t("settingsPage.inbox.handling")}</h2>
-					<p className="mt-1 text-sm text-neutral-500">{t("settingsPage.inbox.handlingDescription")}</p>
-				</div>
-				<div className="divide-y divide-neutral-100 rounded-3xl bg-white p-6">
-					<div className="py-6 first:pt-0 last:pb-0">
-						<div className="mb-4">
-							<h3 className="text-base font-semibold text-neutral-900">{t("settingsPage.inbox.spamProtection")}</h3>
-							<p className="mt-1 text-sm text-neutral-500">{t("settingsPage.inbox.spamProtectionDescription")}</p>
-						</div>
-						<SpamFilterSettings />
-					</div>
-					<div className="py-6 first:pt-0 last:pb-0">
-						<div className="mb-4">
-							<h3 className="text-base font-semibold text-neutral-900">{t("settingsPage.inbox.promotions")}</h3>
-							<p className="mt-1 text-sm text-neutral-500">{t("settingsPage.inbox.promotionsDescription")}</p>
-						</div>
-						<PromotionsSettings />
-					</div>
-					<div className="py-6 first:pt-0 last:pb-0">
-						<div className="mb-4">
-							<h3 className="text-base font-semibold text-neutral-900">{t("settingsPage.inbox.remoteContent")}</h3>
-							<p className="mt-1 text-sm text-neutral-500">{t("settingsPage.inbox.remoteContentDescription")}</p>
-						</div>
-						<RemoteContentSettings />
-					</div>
-					<div className="py-6 first:pt-0 last:pb-0">
-						<div className="mb-4">
-							<h3 className="text-base font-semibold text-neutral-900">{t("settingsPage.inbox.cleanup")}</h3>
-							<p className="mt-1 text-sm text-neutral-500">{t("settingsPage.inbox.cleanupDescription")}</p>
-						</div>
-						<TrashRetentionSettings />
-					</div>
-					<div className="py-6 first:pt-0 last:pb-0">
-						<div className="mb-4">
-							<h3 className="text-base font-semibold text-neutral-900">{t("settingsPage.inbox.autoReply")}</h3>
-							<p className="mt-1 text-sm text-neutral-500">
-								{t("settingsPage.inbox.autoReplyDescription")}
-							</p>
-						</div>
-						<MailboxAutoReplyForm />
-					</div>
-				</div>
-			</section>
-		</div>
+		<SettingsPage sections crumbs={[{ label: t("settings.nav.inbox") }]}>
+			<SettingsSection>
+				<RecipientAddressSettings />
+				<InboxShortcutsSettings />
+				<RemoteContentSettings />
+				<TrashRetentionSettings />
+				<MailboxAutoReplyForm />
+			</SettingsSection>
+			<SettingsSection title={t("settingsPage.inbox.compose")} description={t("settingsPage.inbox.composeDescription")}>
+				<ComposeDefaultsSettings />
+			</SettingsSection>
+			<SettingsSection title={t("settingsPage.inbox.spamProtection")} description={t("settingsPage.inbox.spamProtectionDescription")}>
+				<SpamFilterSettings />
+			</SettingsSection>
+		</SettingsPage>
 	);
 }

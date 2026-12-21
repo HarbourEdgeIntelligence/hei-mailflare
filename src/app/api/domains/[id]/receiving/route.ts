@@ -9,6 +9,8 @@ import { canManageDomains } from "@/lib/auth/admin";
 import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
 import { getDomainForUser } from "@/lib/domains/service";
 import { receivingPresence, removeReceiving } from "@/lib/domains/receiving";
+import { clearProviderStates } from "@/lib/domains/provider-state";
+import { isMailProvider } from "@/lib/mail-connectors/providers";
 import { assertMxChangeAllowed } from "@/lib/deliverability/mta-sts-guard";
 import { mtaStsBlockedResponse } from "@/lib/deliverability/mta-sts-block-response";
 
@@ -23,7 +25,7 @@ export async function PUT(request: Request, { params }: Params) {
 	if (!hasValidSessionMutationOrigin(request)) return NextResponse.json({ error: "Invalid origin" }, { status: 403 });
 	const domain = await getDomainForUser(env, user.id, id);
 	if (!domain) return NextResponse.json({ error: "Not found" }, { status: 404 });
-	const parsed = z.object({ provider: z.enum(["none", "cloudflare", "resend", "ses"]) }).safeParse(await request.json().catch(() => null));
+	const parsed = z.object({ provider: z.string().refine((value) => isMailProvider(value, "receiving")) }).safeParse(await request.json().catch(() => null));
 	if (!parsed.success) return NextResponse.json({ error: "Unknown receiving provider" }, { status: 400 });
 	// Switching who receives mail moves the MX; enforce senders would refuse the new host.
 	if (parsed.data.provider !== domain.receivingProvider) {
@@ -57,7 +59,7 @@ export async function DELETE(request: Request, { params }: Params) {
 	if (!hasValidSessionMutationOrigin(request)) return NextResponse.json({ error: "Invalid origin" }, { status: 403 });
 	const domain = await getDomainForUser(env, user.id, id);
 	if (!domain) return NextResponse.json({ error: "Not found" }, { status: 404 });
-	const parsed = z.object({ target: z.enum(["cloudflare", "resend", "ses"]) }).safeParse(await request.json().catch(() => null));
+	const parsed = z.object({ target: z.string().refine((value) => value !== "none" && isMailProvider(value, "receiving")) }).safeParse(await request.json().catch(() => null));
 	if (!parsed.success) return NextResponse.json({ error: "Unknown provider" }, { status: 400 });
 	if (parsed.data.target === domain.receivingProvider) return NextResponse.json({ error: "Switch to another provider before removing this one" }, { status: 400 });
 	try {
@@ -67,5 +69,7 @@ export async function DELETE(request: Request, { params }: Params) {
 		const blocked = await mtaStsBlockedResponse(error);
 		if (blocked) return blocked;
 		return NextResponse.json({ error: error instanceof Error ? error.message : "Could not remove configuration" }, { status: 502 });
+	} finally {
+		await clearProviderStates(env, domain.id);
 	}
 }
