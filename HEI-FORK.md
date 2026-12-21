@@ -1,6 +1,6 @@
 # HEI fork notes
 
-This repository is Harbour Edge Intelligence's fork of Mailflare (`hieunc229/mailflare`, remote `origin`). The deployed branch is `hei-deploy` on the `hei` remote (`HarbourEdgeIntelligence/hei-mailflare`). Self-update is switched off, so upstream changes come in by hand, as described below.
+This repository is Harbour Edge Intelligence's fork of Mailflare (`hieunc229/mailflare`, remote `origin`). The deployed branch is `main` on the `hei` remote (`HarbourEdgeIntelligence/hei-mailflare`); locally it is `hei-deploy`. Self-update is switched off, so upstream changes come in by hand, as described below.
 
 ## What the fork changes
 
