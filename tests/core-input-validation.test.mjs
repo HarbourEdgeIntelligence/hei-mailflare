@@ -49,7 +49,7 @@ test("domain and account routes return validation errors for unreadable JSON", a
 	assert.equal(sqlite.prepare("SELECT COUNT(*) AS count FROM domains").get().count, 0);
 });
 
-test("avatar and branding routes reject unreadable forms and preserve the branding entitlement", async (t) => {
+test("avatar and branding routes reject unreadable forms and preserve the branding entitlement", { skip: "HEI fork unlocks the Team plan, so the unlicensed paths never run" }, async (t) => {
 	const { context, request, sqlite } = await setup(t);
 	const cases = [
 		[app.uploadAccountAvatar, "/api/accounts/member/avatar", "POST"],

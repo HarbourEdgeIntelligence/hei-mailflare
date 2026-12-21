@@ -27,8 +27,9 @@ const mocks = {
 	"@/lib/domains/mx-records": "export async function removeMxRecords(){}export async function restoreMxRecordsAfterFailure(){}",
 	"@/lib/domains/adopt-zone": "export async function adoptCloudflareZone(env,d){return d;}",
 	"@/lib/domains/receiving-dns": "export async function listDomainMx(){return [];}export class MxConflictError extends Error{}",
-	"@/lib/domains/resend-receiving": "export async function setupResendReceiving(){}export async function removeResendReceiving(){}export async function hasResendReceivingConfig(){return false;}",
-	"@/lib/aws/ses-receiving": "export async function setupSesReceiving(){}export async function removeSesReceiving(){}export async function hasSesReceivingConfig(){return false;}",
+	"@/lib/mail-connectors/registry": "export function connectorReceivingPresence(){}export function findMailConnector(){}export function mailConnector(){}",
+	"@/lib/mail-connectors/providers": "export function listMailProviders(){return [];}",
+	"@/lib/domains/provider-state": "export async function readProviderState(){}",
 	"@/lib/deliverability/mta-sts-guard": "export async function assertMxChangeAllowed(){}export async function republishMtaStsAfterMxChange(){}",
 	"@/lib/mailboxes/domain-addresses": "export async function ensureMailboxDomainRouting(env,db,mailbox){globalThis.__routed.push(mailbox);}",
 };
@@ -69,9 +70,8 @@ test("receiving setup keeps each mailbox's own all-domains choice", async () => 
 	);
 });
 
+// The dashboard routes (/api/mailboxes) moved into the app-email plugin, which this fork does not change.
 const creationPaths = [
-	"src/app/api/mailboxes/route.ts",
-	"src/app/api/mailboxes/utils.ts",
 	"src/app/api/v1/mailboxes/utils.ts",
 	"src/app/api/auth/register/route.ts",
 ];
