@@ -2,6 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+> **HEI fork.** This checkout is Harbour Edge Intelligence's fork. Read `HEI-FORK.md` before merging upstream, updating a plugin or deploying: it lists what the fork changes and how the Email plugin fork is released.
+
 > **IMPORTANT: never override a past decision without the user's explicit approval.** If a change would alter, reverse or remove something already decided, stop before editing, tell the user (referencing the PR or commit that made the decision, if found), and wait. An approved override submitted as a PR starts its description with `**Override past decision**: ...`, including that reference. Read the full rule in "Never override a past decision without approval" in AGENTS.md before making changes.
 
 > **Never change `mailflare.config.json` without the user's explicit confirmation.** The committed file is a template and is in `.gitignore`; the user's real config is a local copy that git skips (`git update-index --skip-worktree`). Do not edit, reset, `git checkout`, stage, commit or push it, and do not touch the skip-worktree flag, unless the user explicitly asks in that message. Adding or removing a plugin, changing `entry` or bumping a version is a change: ask first. If a task seems to need one, say so and wait. Local edits must never reach the template.
